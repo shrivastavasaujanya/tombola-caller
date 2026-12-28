@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en-IN"><head><meta charset="utf-8">
+<title>Tombola number caller</title>
+<meta name="claude:search" content="A tombola (housie, bingo) number caller that plays recorded Indian voices for 1 to 90, in English, Hindi or both. Five original Bollywood-style characters (hero, villain, Maa, lover, inspector) add funny family-friendly Hindi dialogues. Start, pause, repeat the last number or call the next by hand, and check tickets against the board. Pink page with a big marigold ball.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#c2185b,#4a0a2a);--card:light-dark(#fff,#2b0819);--ink:light-dark(#3a0a20,#ffe9f1);--cell:light-dark(#fbe3ec,#451229);--sun:#ffc21a;--dark:#3a0a20}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:#fff;font:500 17px/1.45 "Baloo 2","Kohinoor Devanagari",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:20px 16px 32px;display:grid;gap:20px 36px;grid-template-columns:minmax(0,1fr)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:32px;line-height:1.05;margin:0}h2{font-size:20px;line-height:1.2;margin:0}
+button,select{font:inherit;min-height:46px;border-radius:12px;cursor:pointer}
+button{border:2px solid #ffffff90;background:transparent;color:#fff;padding:6px 16px;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.call{text-align:center}
+#ball{width:min(66vw,310px);aspect-ratio:1;margin:4px auto 10px;border-radius:50%;background:radial-gradient(circle at 34% 26%,#ffe07a,var(--sun) 48%,#f08a00);display:grid;place-items:center;box-shadow:0 14px 0 #0003}
+#num{width:66%;aspect-ratio:1;border-radius:50%;background:#fff;color:var(--dark);display:grid;place-items:center;font-size:clamp(84px,27vw,130px);font-weight:800;line-height:1;padding-top:.12em}
+#ball.pop{animation:pop .45s}@keyframes pop{0%{transform:scale(.7) rotate(-25deg)}70%{transform:scale(1.06)}}
+#line{margin:24px auto 0;max-width:460px;min-height:2.7em;line-height:1.35;display:grid;place-items:center}#line:empty{display:none}
+#words{font-size:22px;font-weight:700;line-height:1.25;min-height:2.5em;margin:10px 0;display:grid;place-items:center}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:460px;margin:auto}
+.keys button{min-height:58px;font-size:20px}
+#play{grid-column:1/-1;background:var(--sun);border-color:var(--sun);color:var(--dark);font-size:26px;font-weight:800;min-height:72px}
+#status{margin:12px 0 0;min-height:1.45em}
+.panel{background:var(--card);color:var(--ink);border-radius:20px;padding:18px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px}
+#board{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+#board span{display:grid;place-items:center;aspect-ratio:1;max-height:52px;width:100%;border-radius:9px;background:var(--cell);font-weight:700;font-size:clamp(14px,2vw,20px);line-height:1}
+#board .on{background:#c2185b;color:#fff}#board .now{background:var(--sun);color:var(--dark)}
+#recent{margin:12px 0 0;font-weight:700}
+.set{display:grid;gap:12px 20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));margin-top:20px}
+.set h2{grid-column:1/-1}.set label{display:grid;gap:4px;align-content:start}
+.set .chk{display:flex;align-items:center;gap:10px;min-height:44px}
+select{width:100%;border:2px solid var(--ink);background:var(--card);color:var(--ink);padding:4px 10px}
+input{accent-color:#c2185b}input[type=range]{width:100%;height:44px;margin:0}input[type=checkbox]{width:24px;height:24px;flex:none}
+#note{grid-column:1/-1;margin:0;font-size:15px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}header{grid-column:1/-1}#num{font-size:130px}}
+@media(prefers-reduced-motion:reduce){#ball.pop{animation:none}}
+</style></head><body><main>
+<header><h1>Tombola caller</h1><button id="new">New game</button></header>
+<section class="call">
+<div id="ball"><div id="num">–</div></div>
+<p id="line"></p>
+<div id="words" aria-live="off">Press Start when everyone has a ticket</div>
+<div class="keys"><button id="play">Start</button><button id="rep" disabled>Repeat last</button><button id="next">Next number</button></div>
+<p id="status" role="status"></p>
+</section>
+<section class="panel">
+<div class="top"><h2>Numbers called</h2><b id="count"></b></div>
+<div id="board"></div><p id="recent"></p>
+<div class="set"><h2>How it calls</h2>
+<label>Who calls the numbers<select id="who"></select></label>
+<label>Language<select id="lang"><option value="en">English numbers</option><option value="hi">Hindi numbers</option><option value="both">English, then Hindi</option></select></label>
+<label><span>Gap between numbers: <b id="gapv"></b></span><input id="gap" type="range" min="1" max="15" value="4"></label>
+<label class="chk"><input id="nick" type="checkbox" checked>Fun Hindi nicknames</label>
+<label class="chk"><input id="twice" type="checkbox">Say every number twice</label>
+<label class="chk"><input id="bell" type="checkbox" checked>Bell before each number</label>
+<p id="note"></p></div>
+</section></main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const HI='एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस चालीस इकतालीस बयालीस तैंतालीस चौवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास इक्यावन बावन तिरपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ साठ इकसठ बासठ तिरसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर सत्तर इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उन्यासी अस्सी इक्यासी बयासी तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी नवासी नब्बे'.split(' ');
+const D='zero one two three four five six seven eight nine'.split(' ');
+// Original filmy characters, not imitations of any real actor. Their words and clip positions come from voices.json.
+const KEYS=["hero","villain","maa","lover","cop"],CAST={hero:"The Hero",villain:"The Villain",maa:"Filmy Maa",lover:"The Lover",cop:"Inspector Sahab"};
+let DATA=null;const files={};
+// Chosen from the call's position, so Repeat last gives the same dialogue again.
+const act=()=>{const w=$('who').value;if(!at||w==='plain')return null;const i=at-1+order[0],key=w==='mix'?KEYS[i%5]:w;return{key,name:CAST[key],n:(w==='mix'?i/5|0:i)%10}};
+const eng=n=>n<10?`Only number, ${n}`:`${D[n/10|0]} and ${D[n%10]}, ${n}`;
+const load=()=>{try{return JSON.parse(localStorage.tombola)||{}}catch{return{}}};
+const shuffle=()=>{const a=Array.from({length:90},(_,i)=>i+1);for(let i=89;i>0;i--){const r=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[a[i],a[r]]=[a[r],a[i]]}return a};
+const old=load();
+let order=Array.isArray(old.order)&&old.order.length===90?old.order:shuffle(),at=old.at|0;
+let playing=false,speaking=false,cut=false,tok=0,timer=0,sources=[],ctx,out,wake,armed=0,problem='';
+$('who').innerHTML='<option value="mix">Full filmy cast, taking turns</option>'+KEYS.map(k=>`<option value="${k}">${CAST[k]}</option>`).join('')+'<option value="plain">Plain caller, no dialogues</option>';
+const OPT=['who','lang','gap','nick','twice','bell'],val=e=>e.type==='checkbox'?e.checked:e.value;
+for(const k of OPT)if(old.opt&&k in old.opt){const e=$(k);e.type==='checkbox'?e.checked=old.opt[k]:e.value=old.opt[k]}
+const save=()=>{try{const opt={};for(const k of OPT)opt[k]=val($(k));localStorage.tombola=JSON.stringify({order,at,opt})}catch{}};
+// Each mp3 holds many clips end to end; voices.json says where each one starts.
+function get(name){
+  return files[name]??=fetch(name).then(r=>{if(!r.ok)throw Error(r.status);return name.endsWith('json')?r.json():r.arrayBuffer()}).catch(e=>{delete files[name];throw e});
+}
+const info=async()=>{if(!DATA){DATA=await get('voices.json');draw()}return DATA};
+async function clip(name,[off,len]){const b=await get(name);return ctx.decodeAudioData(b.slice(off,off+len))}
+async function parts(n){
+  const d=await info(),c=act(),key=c?.key||'hero',v=d.cast[key],L=$('lang').value,m=key+'.mp3',h=key+'-hi.mp3',P=[];
+  if(c)P.push(clip(m,v.line[c.n]));
+  if($('nick').checked&&v.nick[n])P.push(clip(m,v.nick[n]));
+  if(L!=='hi')P.push(clip(m,v.en[n-1]));
+  if(L!=='en')P.push(clip(h,v.hi[n-1]));
+  if($('twice').checked)P.push(P[P.length-1]);
+  return Promise.all(P);
+}
+// Fetch every voice early, so a weak connection later does not stop the game.
+async function preload(){
+  try{await info();const need=KEYS.map(k=>k+'.mp3');if($('lang').value!=='en')need.push(...KEYS.map(k=>k+'-hi.mp3'));
+    for(const [i,f] of need.entries()){$('note').textContent=`Getting voices ready: ${i} of ${need.length}`;await get(f)}
+    $('note').textContent='Voices are ready. For more volume, turn up your device or speaker. Shortcuts: Space to pause, R to repeat, N for next.'}
+  catch{$('note').textContent='Some voices did not load. Check your internet connection and reload the page.'}
+}
+function draw(){
+  const n=order[at-1],busy=playing||speaking,done=at>=90,called=new Set(order.slice(0,at));
+  $('num').textContent=n||'–';
+  $('words').textContent=n?[$('nick').checked&&DATA?.nick[n],$('lang').value==='hi'?HI[n-1]:eng(n).replace(/^./,c=>c.toUpperCase())].filter(Boolean).join(' – '):'Press Start when everyone has a ticket';
+  const c=act();$('line').textContent=c&&DATA?`${c.name}: “${DATA.cast[c.key].text[c.n]}”`:'';
+  $('board').innerHTML=Array.from({length:90},(_,i)=>`<span class="${i+1===n?'now':called.has(i+1)?'on':''}">${i+1}</span>`).join('');
+  $('count').textContent=`${at} of 90`;
+  $('recent').textContent=at>1?'Before this: '+order.slice(Math.max(0,at-6),at-1).reverse().join(', '):'';
+  $('play').textContent=busy?'Pause':at?'Resume':'Start';
+  $('play').disabled=done&&!busy&&!cut;$('rep').disabled=!at;$('next').disabled=done;
+  $('status').textContent=problem||(busy?(playing?'Calling automatically':''):done?'All 90 numbers called':at?'Paused':'');
+  $('gapv').textContent=$('gap').value+' sec';
+}
+function hush(){tok++;clearTimeout(timer);speaking=false;for(const s of sources)try{s.onended=null;s.stop()}catch{}sources=[]}
+function ding(t){
+  [880,1318].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain(),s=t+i*.16;o.frequency.value=f;o.connect(g).connect(out);g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.35,s+.015);g.gain.exponentialRampToValueAtTime(.0001,s+.5);o.start(s);o.stop(s+.55);sources.push(o)});
+}
+async function say(){
+  hush();const my=tok,n=order[at-1];speaking=true;cut=false;problem='';draw();
+  try{
+    const P=await parts(n);if(my!==tok)return;
+    if(ctx.state!=='running')await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,1500))]);
+    if(my!==tok)return;
+    if(ctx.state!=='running')throw Error('blocked');
+    let t=ctx.currentTime+.05;if($('bell').checked){ding(t);t+=.6}
+    P.forEach((b,i)=>{const s=ctx.createBufferSource();s.buffer=b;s.connect(out);s.start(t);t+=b.duration+.12;sources.push(s);
+      if(i===P.length-1)s.onended=()=>{if(my!==tok)return;speaking=false;sources=[];if(at>=90)playing=false;if(playing)timer=setTimeout(call,$('gap').value*1000);draw()}});
+  }catch(e){
+    // Never draw more numbers when nobody can hear them: stop, and let Resume try this one again.
+    if(my!==tok)return;hush();playing=false;cut=true;wakeLock(false);
+    problem=e.message==='blocked'?'Sound is blocked here. Tap Resume to try again.':'The voice did not load. Check your internet connection, then press Resume.';draw();
+  }
+}
+function call(){if(at>=90)return;at++;save();$('ball').classList.remove('pop');void $('ball').offsetWidth;$('ball').classList.add('pop');say()}
+function wakeLock(on){try{if(on)navigator.wakeLock?.request('screen').then(w=>{if(playing)wake=w;else w.release()}).catch(()=>{});else{wake?.release();wake=null}}catch{}}
+function unlock(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{} // play even when an iPhone is on silent
+  if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();out=ctx.createDynamicsCompressor();out.threshold.value=-14;out.ratio.value=8;out.attack.value=.003;out.release.value=.15;out.connect(ctx.destination)}
+  ctx.resume();
+}
+function disarm(){clearTimeout(armed);armed=0;$('new').textContent='New game'}
+function toggle(){
+  unlock();
+  if(playing||speaking){cut=speaking;playing=false;hush();wakeLock(false);draw()}
+  else{playing=at<90;wakeLock(playing);cut?say():call()} // an interrupted call is said again in full
+}
+$('play').onclick=toggle;
+$('rep').onclick=()=>{unlock();if(at)say()};
+$('next').onclick=()=>{unlock();call()};
+$('new').onclick=()=>{
+  if(at&&!armed){$('new').textContent='Tap again to clear';armed=setTimeout(disarm,3000);return}
+  disarm();playing=cut=false;problem='';hush();wakeLock(false);order=shuffle();at=0;save();draw();
+};
+for(const k of OPT)$(k).oninput=()=>{save();if(k==='lang')preload();draw()};
+addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/SELECT|INPUT/.test(e.target.tagName))return;
+  const k=e.key.toLowerCase(),b=k===' '&&e.target.tagName!=='BUTTON'?'play':k==='r'?'rep':k==='n'?'next':'';
+  if(b){e.preventDefault();$(b).click()}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&playing)wakeLock(true)});
+draw();preload();
+}
+</script></body></html>
