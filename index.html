@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-IN"><head><meta charset="utf-8">
 <title>Tombola number caller</title>
-<meta name="claude:search" content="A tombola (housie, bingo) number caller that plays recorded Indian voices for 1 to 90, in English, Hindi or both. Five original Bollywood-style characters (hero, villain, Maa, lover, inspector) add funny family-friendly Hindi dialogues. Start, pause, repeat the last number or call the next by hand, and check tickets against the board. Pink page with a big marigold ball.">
+<meta name="claude:search" content="A tombola (housie, bingo) number caller for 1 to 90, in English, Hindi or both. Every number has its own funny, family-friendly Hindi movie call, spoken by five original characters (hero, villain, Maa, lover, inspector). Start, pause, repeat the last number or call the next by hand, and check tickets against the board. Pink page with a big marigold ball.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
 <style>
@@ -53,10 +53,9 @@ input{accent-color:#c2185b}input[type=range]{width:100%;height:44px;margin:0}inp
 <div class="top"><h2>Numbers called</h2><b id="count"></b></div>
 <div id="board"></div><p id="recent"></p>
 <div class="set"><h2>How it calls</h2>
-<label>Who calls the numbers<select id="who"></select></label>
+<label>Calls<select id="who"><option value="mix">Movie call, then number</option><option value="plain">Number only</option></select></label>
 <label>Language<select id="lang"><option value="en">English numbers</option><option value="hi">Hindi numbers</option><option value="both">English, then Hindi</option></select></label>
 <label><span>Gap between numbers: <b id="gapv"></b></span><input id="gap" type="range" min="1" max="15" value="4"></label>
-<label class="chk"><input id="nick" type="checkbox" checked>Fun Hindi nicknames</label>
 <label class="chk"><input id="twice" type="checkbox">Say every number twice</label>
 <label class="chk"><input id="bell" type="checkbox" checked>Bell before each number</label>
 <p id="note"></p></div>
@@ -66,39 +65,36 @@ input{accent-color:#c2185b}input[type=range]{width:100%;height:44px;margin:0}inp
 const $=i=>document.getElementById(i);
 const HI='एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस चालीस इकतालीस बयालीस तैंतालीस चौवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास इक्यावन बावन तिरपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ साठ इकसठ बासठ तिरसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर सत्तर इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उन्यासी अस्सी इक्यासी बयासी तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी नवासी नब्बे'.split(' ');
 const D='zero one two three four five six seven eight nine'.split(' ');
-// Original filmy characters, not imitations of any real actor. Their words and clip positions come from voices.json.
-const KEYS=["hero","villain","maa","lover","cop"],CAST={hero:"The Hero",villain:"The Villain",maa:"Filmy Maa",lover:"The Lover",cop:"Inspector Sahab"};
+// Original filmy characters, not imitations of any real actor. The calls and clip positions come from calls.json.
+const CAST={hero:"The Hero",villain:"The Villain",maa:"Filmy Maa",lover:"The Lover",cop:"Inspector Sahab"};
 let DATA=null;const files={};
-// Chosen from the call's position, so Repeat last gives the same dialogue again.
-const act=()=>{const w=$('who').value;if(!at||w==='plain')return null;const i=at-1+order[0],key=w==='mix'?KEYS[i%5]:w;return{key,name:CAST[key],n:(w==='mix'?i/5|0:i)%10}};
-const eng=n=>n<10?`Only number, ${n}`:`${D[n/10|0]} and ${D[n%10]}, ${n}`;
+const eng=n=>n<10?`Number ${n}`:`${D[n/10|0]}, ${D[n%10]}, ${n}`;
 const load=()=>{try{return JSON.parse(localStorage.tombola)||{}}catch{return{}}};
 const shuffle=()=>{const a=Array.from({length:90},(_,i)=>i+1);for(let i=89;i>0;i--){const r=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[a[i],a[r]]=[a[r],a[i]]}return a};
 const old=load();
 let order=Array.isArray(old.order)&&old.order.length===90?old.order:shuffle(),at=old.at|0;
 let playing=false,speaking=false,cut=false,tok=0,timer=0,sources=[],ctx,out,wake,armed=0,problem='';
-$('who').innerHTML='<option value="mix">Full filmy cast, taking turns</option>'+KEYS.map(k=>`<option value="${k}">${CAST[k]}</option>`).join('')+'<option value="plain">Plain caller, no dialogues</option>';
-const OPT=['who','lang','gap','nick','twice','bell'],val=e=>e.type==='checkbox'?e.checked:e.value;
+const OPT=['who','lang','gap','twice','bell'],val=e=>e.type==='checkbox'?e.checked:e.value;
 for(const k of OPT)if(old.opt&&k in old.opt){const e=$(k);e.type==='checkbox'?e.checked=old.opt[k]:e.value=old.opt[k]}
+if(!$('who').value)$('who').value='mix'; // settings saved by the older version
 const save=()=>{try{const opt={};for(const k of OPT)opt[k]=val($(k));localStorage.tombola=JSON.stringify({order,at,opt})}catch{}};
-// Each mp3 holds many clips end to end; voices.json says where each one starts.
+// Each mp3 holds many clips end to end; calls.json says where each one starts.
 function get(name){
   return files[name]??=fetch(name).then(r=>{if(!r.ok)throw Error(r.status);return name.endsWith('json')?r.json():r.arrayBuffer()}).catch(e=>{delete files[name];throw e});
 }
-const info=async()=>{if(!DATA){DATA=await get('voices.json');draw()}return DATA};
+const info=async()=>{if(!DATA){DATA=await get('calls.json');draw()}return DATA};
 async function clip(name,[off,len]){const b=await get(name);return ctx.decodeAudioData(b.slice(off,off+len))}
 async function parts(n){
-  const d=await info(),c=act(),key=c?.key||'hero',v=d.cast[key],L=$('lang').value,m=key+'.mp3',h=key+'-hi.mp3',P=[];
-  if(c)P.push(clip(m,v.line[c.n]));
-  if($('nick').checked&&v.nick[n])P.push(clip(m,v.nick[n]));
-  if(L!=='hi')P.push(clip(m,v.en[n-1]));
-  if(L!=='en')P.push(clip(h,v.hi[n-1]));
+  const d=await info(),L=$('lang').value,P=[];
+  if($('who').value!=='plain')P.push(clip('calls.mp3',d.call[n-1]));
+  if(L!=='hi')P.push(clip('numbers.mp3',d.en[n-1]));
+  if(L!=='en')P.push(clip('numbers-hi.mp3',d.hi[n-1]));
   if($('twice').checked)P.push(P[P.length-1]);
   return Promise.all(P);
 }
 // Fetch every voice early, so a weak connection later does not stop the game.
 async function preload(){
-  try{await info();const need=KEYS.map(k=>k+'.mp3');if($('lang').value!=='en')need.push(...KEYS.map(k=>k+'-hi.mp3'));
+  try{await info();const need=['calls.mp3','numbers.mp3'];if($('lang').value!=='en')need.push('numbers-hi.mp3');
     for(const [i,f] of need.entries()){$('note').textContent=`Getting voices ready: ${i} of ${need.length}`;await get(f)}
     $('note').textContent='Voices are ready. For more volume, turn up your device or speaker. Shortcuts: Space to pause, R to repeat, N for next.'}
   catch{$('note').textContent='Some voices did not load. Check your internet connection and reload the page.'}
@@ -106,8 +102,8 @@ async function preload(){
 function draw(){
   const n=order[at-1],busy=playing||speaking,done=at>=90,called=new Set(order.slice(0,at));
   $('num').textContent=n||'–';
-  $('words').textContent=n?[$('nick').checked&&DATA?.nick[n],$('lang').value==='hi'?HI[n-1]:eng(n).replace(/^./,c=>c.toUpperCase())].filter(Boolean).join(' – '):'Press Start when everyone has a ticket';
-  const c=act();$('line').textContent=c&&DATA?`${c.name}: “${DATA.cast[c.key].text[c.n]}”`:'';
+  $('words').textContent=n?$('lang').value==='hi'?HI[n-1]:eng(n).replace(/^./,c=>c.toUpperCase()):'Press Start when everyone has a ticket';
+  const c=n&&$('who').value!=='plain'&&DATA?.text[n-1];$('line').textContent=c?`${CAST[c[0]]} (${c[1]}): “${c[2]}”`:'';
   $('board').innerHTML=Array.from({length:90},(_,i)=>`<span class="${i+1===n?'now':called.has(i+1)?'on':''}">${i+1}</span>`).join('');
   $('count').textContent=`${at} of 90`;
   $('recent').textContent=at>1?'Before this: '+order.slice(Math.max(0,at-6),at-1).reverse().join(', '):'';
